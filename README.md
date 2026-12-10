@@ -29,15 +29,25 @@ partition. A boot image that was not signed with Lenovo's key leaves the
 tablet stuck at the logo screen, so the stock signature has to be written
 back after flashing a custom boot image or ROM.
 
-From the TWRP terminal:
+From TWRP there are two ways to run it:
 
-```sh
-sh /sbin/fix_boot_sign.sh
-```
+- **Advanced → Sign Boot**, the swipe-to-confirm entry this tree adds to the
+  TWRP theme.
+- TWRP terminal: `sh /sbin/fix_boot_sign.sh`
 
 The script reads the boot image header, then copies `/boot.sig` back to the
 boot partition. The write offset is computed from kernel, ramdisk, second
 stage and dtb sizes, so an image carrying a dtb is not corrupted.
+
+It only needs toybox (`od`, `dd`, `sed`), so busybox is not required.
+
+### Sign Boot button
+
+`recovery/root/twres/portrait.xml` is a copy of TWRP's own
+`gui/theme/common/portrait.xml` for android-12.1 with a single extra
+`listitem` added to the Advanced page. Only this file is overridden, so the
+rest of the UI (fonts, images, layout variables) still comes from the TWRP
+build. When the TWRP theme changes, refresh this copy and re-add the item.
 
 Ported from [HighwayStar/android_device_lenovo_TB8703](https://github.com/HighwayStar/android_device_lenovo_TB8703) (original by
 puppet13th@xda and highwaystar_ru@xda).
