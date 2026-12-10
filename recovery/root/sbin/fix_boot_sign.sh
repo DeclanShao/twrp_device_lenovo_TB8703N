@@ -44,8 +44,9 @@ cd $workdir || exit 1
 echo "Reading boot partition header..."
 $DD if=$bootdevice of=boot.img bs=4096 count=1 2>/dev/null || exit 1
 
-# boot image header v0 field offsets
-size4d() { $OD -A n -D -j $1 -N 4 boot.img | $SED 's/ //g'; }
+# boot image header v0 field offsets. -t u4 is POSIX, so it works with
+# toybox od (the only one TWRP 12.1 ships) as well as GNU and busybox od.
+size4d() { $OD -A n -t u4 -j $1 -N 4 boot.img | $SED 's/ //g'; }
 
 kernel_size=$(size4d 8)
 ramdisk_size=$(size4d 16)
