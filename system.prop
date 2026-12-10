@@ -1,4 +1,4 @@
-ro.display.series=Redmi Note 4
+ro.display.series=Lenovo TB8703N
 ro.crypto.dm_default_key.options_format.version=2
 ro.crypto.volume.metadata.method=dm-default-key
 ro.crypto.volume.options=::v2

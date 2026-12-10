@@ -15,7 +15,7 @@
 # components.
 
 # Default device path
-LOCAL_PATH := device/xiaomi/mido
+LOCAL_PATH := device/lenovo/TB8703N
 
 # Architecture
 TARGET_ARCH := arm64
@@ -30,11 +30,8 @@ TARGET_2ND_CPU_ABI := armeabi-v7a
 TARGET_2ND_CPU_ABI2 := armeabi
 TARGET_2ND_CPU_VARIANT := cortex-a53
 
-# Board Info
-TARGET_BOARD_INFO_FILE := $(LOCAL_PATH)/board-info.txt
-
 # Bootloader
-TARGET_BOOTLOADER_BOARD_NAME := mido
+TARGET_BOOTLOADER_BOARD_NAME := TB8703N
 TARGET_NO_BOOTLOADER := true
 
 # Build env.
@@ -86,7 +83,6 @@ VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 PRODUCT_FULL_TREBLE_OVERRIDE := true
 
 # TWRP specific build flags
-TW_DEVICE_VERSION :=By NRanjan-17_4.19
 TARGET_SYSTEM_PROP := $(LOCAL_PATH)/system.prop
 TW_THEME := portrait_hdpi
 TW_SCREEN_BLANK_ON_BOOT := true
