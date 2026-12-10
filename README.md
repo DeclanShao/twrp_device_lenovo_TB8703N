@@ -22,6 +22,26 @@
 
 ![Lenovo Tab3 8 plus](https://i.pinimg.com/originals/2e/a5/20/2ea5202f613a8c2a3832cd307b6d900a.jpg "Lenovo Tab3 8 plus")
 
+## Boot signature
+
+The Lenovo bootloader checks the signature block appended to the boot
+partition. A boot image that was not signed with Lenovo's key leaves the
+tablet stuck at the logo screen, so the stock signature has to be written
+back after flashing a custom boot image or ROM.
+
+From the TWRP terminal:
+
+```sh
+sh /sbin/fix_boot_sign.sh
+```
+
+The script reads the boot image header, then copies `/boot.sig` back to the
+boot partition. The write offset is computed from kernel, ramdisk, second
+stage and dtb sizes, so an image carrying a dtb is not corrupted.
+
+Ported from [HighwayStar/android_device_lenovo_TB8703](https://github.com/HighwayStar/android_device_lenovo_TB8703) (original by
+puppet13th@xda and highwaystar_ru@xda).
+
 ## Copyright
 
 ```
