@@ -1,95 +1,115 @@
 #!/sbin/sh
-# Ported from HighwayStar/android_device_lenovo_TB8703 (lineage-16.0),
-# original by puppet13th@xda and highwaystar_ru@xda.
+# Lenovo TB8703N: append the stock LK signature to the flashed boot image.
+# This follows the verified "cat boot.img boot.sig > boot-new.img" layout.
 #
-# Writes the stock Lenovo boot.sig back into the boot partition so that the
-# LK signature check passes after the boot image has been replaced.
-#
-# Usage: sh /system/bin/fix_boot_sign.sh
-#
-# Lives in system/bin rather than sbin: mkbootfs runs fs_config() on the
-# ramdisk, and only bin/*, system/bin/* and vendor/bin/* are forced to 0755.
-# A script under sbin/ lands in the image as 0644, so running it directly
-# fails with EACCES and the GUI reports "process ended with ERROR: 126".
+# The boot image is already flashed when this action is run. Read only the
+# page-aligned Android boot image payload from the boot partition, append the
+# stock signature, then write the complete image back.
 
 workdir=/tmp/mkboot
 bootdevice=/dev/block/bootdevice/by-name/boot
 sig=/boot.sig
+partition_size=67108864
+page_size_expected=2048
 
-if [ ! -f "$sig" ]; then
-    echo "ERROR: $sig not found"
-    exit 1
-fi
-
-if [ ! -b "$bootdevice" ]; then
-    echo "ERROR: $bootdevice not found"
-    exit 1
-fi
-
-OD=$(command -v od)
-if [ -z "$OD" ]; then
-    echo "ERROR: no od available"
-    exit 1
-fi
-
-DD=$(command -v dd)
-SED=$(command -v sed)
-if [ -z "$DD" ] || [ -z "$SED" ]; then
-    echo "ERROR: dd or sed missing"
-    exit 1
-fi
-
-mkdir -p $workdir || exit 1
-cd $workdir || exit 1
-
-echo "Reading boot partition header..."
-$DD if=$bootdevice of=boot.img bs=4096 count=1 2>/dev/null || exit 1
-
-# boot image header v0 field offsets. -t u4 is POSIX, so it works with
-# toybox od (the only one TWRP 12.1 ships) as well as GNU and busybox od.
-size4d() { $OD -A n -t u4 -j $1 -N 4 boot.img | $SED 's/ //g'; }
-
-kernel_size=$(size4d 8)
-ramdisk_size=$(size4d 16)
-second_size=$(size4d 24)
-page_size=$(size4d 36)
-dtb_size=$(size4d 40)
-
-echo "page_size=$page_size kernel=$kernel_size ramdisk=$ramdisk_size second=$second_size dtb=$dtb_size"
-
-case "$page_size" in
-    512|1024|2048|4096|8192|16384|32768|65536) ;;
-    *)
-        echo "ERROR: unexpected page size ($page_size), refusing to write"
-        exit 1
-        ;;
-esac
-
-k_count=$(((kernel_size + page_size - 1) / page_size))
-r_count=$(((ramdisk_size + page_size - 1) / page_size))
-s_count=$(((second_size + page_size - 1) / page_size))
-d_count=$(((dtb_size + page_size - 1) / page_size))
-
-# kernel starts right after the header page
-k_offset=1
-r_offset=$((k_offset + k_count))
-s_offset=$((r_offset + r_count))
-d_offset=$((s_offset + s_count))
-
-# The original script wrote at the second stage offset and ignored the dtb,
-# which overwrites the dtb on images that carry one. Keep the same position
-# when dtb_size is 0 and skip past the dtb otherwise.
-sig_page=$d_offset
-if [ "$d_count" -gt 0 ]; then
-    sig_page=$((d_offset + d_count))
-fi
-
-echo "writing boot.sig at page $sig_page (byte $((sig_page * page_size)))"
-$DD if=$sig of=$bootdevice bs=$page_size seek=$sig_page 2>/dev/null || {
-    echo "ERROR: failed to write boot.sig"
+fail()
+{
+    echo "ERROR: $*"
     exit 1
 }
 
+[ -f "$sig" ] || fail "$sig not found"
+[ -b "$bootdevice" ] || fail "$bootdevice not found"
+
+DD=$(command -v dd) || fail "dd not available"
+OD=$(command -v od) || fail "od not available"
+CAT=$(command -v cat) || fail "cat not available"
+WC=$(command -v wc) || fail "wc not available"
+CMP=$(command -v cmp) || fail "cmp not available"
+TR=$(command -v tr) || fail "tr not available"
+
+mkdir -p "$workdir" || fail "cannot create $workdir"
+
+echo "Reading boot image header..."
+"$DD" if="$bootdevice" of="$workdir/header" bs=4096 count=1 2>/dev/null ||
+    fail "cannot read boot header"
+
+magic=$("$OD" -A n -t x1 -N 8 "$workdir/header" | "$TR" -d ' \n')
+[ "$magic" = "414e44524f494421" ] || fail "invalid Android boot image magic"
+
+read_u32()
+{
+    "$OD" -A n -t u4 -j "$1" -N 4 "$workdir/header" | "$TR" -d ' \n'
+}
+
+kernel_size=$(read_u32 8)
+ramdisk_size=$(read_u32 16)
+second_size=$(read_u32 24)
+page_size=$(read_u32 36)
+dtb_size=$(read_u32 40)
+
+for value in "$kernel_size" "$ramdisk_size" "$second_size" "$page_size" "$dtb_size"; do
+    case "$value" in
+        ''|*[!0-9]*) fail "invalid boot header field" ;;
+    esac
+done
+
+[ "$kernel_size" -gt 0 ] || fail "kernel size is zero"
+[ "$page_size" -eq "$page_size_expected" ] ||
+    fail "unexpected page size $page_size (expected $page_size_expected)"
+
+pages_for()
+{
+    echo $((($1 + page_size - 1) / page_size))
+}
+
+kernel_pages=$(pages_for "$kernel_size")
+ramdisk_pages=$(pages_for "$ramdisk_size")
+second_pages=$(pages_for "$second_size")
+dtb_pages=$(pages_for "$dtb_size")
+
+# Header page followed by the page-aligned kernel, ramdisk, second and DTB.
+image_pages=$((1 + kernel_pages + ramdisk_pages + second_pages + dtb_pages))
+image_size=$((image_pages * page_size))
+
+sig_size=$("$WC" -c < "$sig" | "$TR" -d ' \n')
+case "$sig_size" in
+    ''|*[!0-9]*) fail "cannot determine boot.sig size" ;;
+esac
+[ "$sig_size" -gt 0 ] || fail "boot.sig is empty"
+
+new_size=$((image_size + sig_size))
+[ "$new_size" -le "$partition_size" ] ||
+    fail "boot image plus signature exceeds boot partition"
+
+echo "kernel=$kernel_size ramdisk=$ramdisk_size second=$second_size dtb=$dtb_size"
+echo "boot image size=$image_size, signature size=$sig_size"
+
+echo "Reading complete boot image..."
+"$DD" if="$bootdevice" of="$workdir/boot.img" bs="$page_size" count="$image_pages" 2>/dev/null ||
+    fail "cannot read boot image"
+
+read_size=$("$WC" -c < "$workdir/boot.img" | "$TR" -d ' \n')
+[ "$read_size" = "$image_size" ] || fail "short boot image read ($read_size/$image_size)"
+
+echo "Appending stock Lenovo signature..."
+"$CAT" "$workdir/boot.img" "$sig" > "$workdir/boot-new.img" ||
+    fail "cannot create boot-new.img"
+
+new_file_size=$("$WC" -c < "$workdir/boot-new.img" | "$TR" -d ' \n')
+[ "$new_file_size" = "$new_size" ] || fail "boot-new.img size mismatch"
+
+echo "Writing complete boot-new.img to $bootdevice..."
+"$DD" if="$workdir/boot-new.img" of="$bootdevice" bs=4096 2>/dev/null ||
+    fail "failed to write boot-new.img"
+
 sync
-echo "Done. boot.sig written to $bootdevice at byte $((sig_page * page_size))"
-$DD if=$bootdevice bs=$page_size skip=$sig_page count=1 2>/dev/null | $OD -A n -t x1 -N 4 | $SED 's/^ /read back:/'
+
+echo "Verifying appended signature..."
+"$DD" if="$bootdevice" of="$workdir/verify.sig" bs=1 skip="$image_size" count="$sig_size" 2>/dev/null ||
+    fail "cannot read back signature"
+"$CMP" "$sig" "$workdir/verify.sig" >/dev/null 2>&1 ||
+    fail "signature read-back mismatch"
+
+echo "Done. boot-new.img written and signature verified."
+exit 0
