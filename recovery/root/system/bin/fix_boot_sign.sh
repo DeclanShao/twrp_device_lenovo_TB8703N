@@ -34,12 +34,12 @@ echo "Reading boot image header..."
 "$DD" if="$bootdevice" of="$workdir/header" bs=4096 count=1 2>/dev/null ||
     fail "cannot read boot header"
 
-magic=$("$OD" -A n -t x1 -N 8 "$workdir/header" | "$TR" -d ' \n')
+magic=$("$OD" -A n -t x1 -N 8 "$workdir/header" | "$TR" -d ' ')
 [ "$magic" = "414e44524f494421" ] || fail "invalid Android boot image magic"
 
 read_u32()
 {
-    "$OD" -A n -t u4 -j "$1" -N 4 "$workdir/header" | "$TR" -d ' \n'
+    "$OD" -A n -t u4 -j "$1" -N 4 "$workdir/header" | "$TR" -d ' '
 }
 
 kernel_size=$(read_u32 8)
@@ -72,7 +72,7 @@ dtb_pages=$(pages_for "$dtb_size")
 image_pages=$((1 + kernel_pages + ramdisk_pages + second_pages + dtb_pages))
 image_size=$((image_pages * page_size))
 
-sig_size=$("$WC" -c < "$sig" | "$TR" -d ' \n')
+sig_size=$("$WC" -c < "$sig" | "$TR" -d ' ')
 case "$sig_size" in
     ''|*[!0-9]*) fail "cannot determine boot.sig size" ;;
 esac
@@ -89,14 +89,14 @@ echo "Reading complete boot image..."
 "$DD" if="$bootdevice" of="$workdir/boot.img" bs="$page_size" count="$image_pages" 2>/dev/null ||
     fail "cannot read boot image"
 
-read_size=$("$WC" -c < "$workdir/boot.img" | "$TR" -d ' \n')
+read_size=$("$WC" -c < "$workdir/boot.img" | "$TR" -d ' ')
 [ "$read_size" = "$image_size" ] || fail "short boot image read ($read_size/$image_size)"
 
 echo "Appending stock Lenovo signature..."
 "$CAT" "$workdir/boot.img" "$sig" > "$workdir/boot-new.img" ||
     fail "cannot create boot-new.img"
 
-new_file_size=$("$WC" -c < "$workdir/boot-new.img" | "$TR" -d ' \n')
+new_file_size=$("$WC" -c < "$workdir/boot-new.img" | "$TR" -d ' ')
 [ "$new_file_size" = "$new_size" ] || fail "boot-new.img size mismatch"
 
 echo "Writing complete boot-new.img to $bootdevice..."
