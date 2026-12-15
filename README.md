@@ -33,7 +33,12 @@ From TWRP there are two ways to run it:
 
 - **Advanced → Sign Boot**, the swipe-to-confirm entry this tree adds to the
   TWRP theme.
-- TWRP terminal: `sh /sbin/fix_boot_sign.sh`
+- TWRP terminal: `sh /system/bin/fix_boot_sign.sh`
+
+The script lives in `system/bin`, not `sbin`: `mkbootfs` runs `fs_config()`
+on the ramdisk and only gives executable mode to `bin/*`, `system/bin/*`
+and `vendor/bin/*`. A script under `sbin/` is packed as `0644`, so running
+it from the theme or terminal fails with `Permission denied` (exit 126).
 
 The script reads the boot image header, then copies `/boot.sig` back to the
 boot partition. The write offset is computed from kernel, ramdisk, second

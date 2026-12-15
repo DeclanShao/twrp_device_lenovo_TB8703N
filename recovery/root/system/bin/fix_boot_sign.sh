@@ -5,12 +5,16 @@
 # Writes the stock Lenovo boot.sig back into the boot partition so that the
 # LK signature check passes after the boot image has been replaced.
 #
-# Usage: sh /sbin/fix_boot_sign.sh
+# Usage: sh /system/bin/fix_boot_sign.sh
+#
+# Lives in system/bin rather than sbin: mkbootfs runs fs_config() on the
+# ramdisk, and only bin/*, system/bin/* and vendor/bin/* are forced to 0755.
+# A script under sbin/ lands in the image as 0644, so running it directly
+# fails with EACCES and the GUI reports "process ended with ERROR: 126".
 
 workdir=/tmp/mkboot
 bootdevice=/dev/block/bootdevice/by-name/boot
 sig=/boot.sig
-tooldir=/tools
 
 if [ ! -f "$sig" ]; then
     echo "ERROR: $sig not found"
@@ -22,11 +26,8 @@ if [ ! -b "$bootdevice" ]; then
     exit 1
 fi
 
-if command -v od >/dev/null 2>&1; then
-    OD=$(command -v od)
-elif [ -x "$tooldir/od" ]; then
-    OD="$tooldir/od"
-else
+OD=$(command -v od)
+if [ -z "$OD" ]; then
     echo "ERROR: no od available"
     exit 1
 fi

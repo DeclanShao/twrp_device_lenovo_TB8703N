@@ -3896,7 +3896,7 @@
 					<actions>
 						<action function="set">tw_back=advanced</action>
 						<action function="set">tw_action=cmd</action>
-						<action function="set">tw_action_param=/sbin/fix_boot_sign.sh</action>
+						<action function="set">tw_action_param=/system/bin/fix_boot_sign.sh</action>
 						<action function="set">tw_text1=Sign the boot partition?</action>
 						<action function="set">tw_text2=Writes the stock Lenovo signature block back into boot.</action>
 						<action function="set">tw_text3=Needed after flashing a boot image or a ROM.</action>
